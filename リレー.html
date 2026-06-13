@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>GHB新潟 在庫管理（Excel出力対応）</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Excel生成ライブラリ（SheetJS） -->
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+    padding: 12px;
+    background: #f5f5f5;
+  }
+
+  h1 {
+    font-size: 20px;
+    margin-bottom: 12px;
+  }
+
+  .btn {
+    background: #007aff;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 16px;
+    border: none;
+    margin-bottom: 14px;
+    width: 100%;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 12px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+  }
+
+  .row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+
+  .label {
+    font-size: 12px;
+    color: #666;
+  }
+
+  select, .inputNum {
+    width: 140px;
+    padding: 4px;
+    font-size: 15px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+  }
+
+  .inputNum {
+    width: 80px;
+    text-align: right;
+    font-weight: 700;
+  }
+
+  .calcValue {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .stockLow {
+    color: red;
+  }
+</style>
+</head>
+<body>
+
+<h1>GHB新潟 在庫管理</h1>
+
+<button class="btn" onclick="addCard()">＋ 商品を追加</button>
+<button class="btn" onclick="exportExcel()">Excel出力</button>
+
+<div id="list"></div>
+
+<script>
+// ▼▼▼ マスターデータ（CSV → JS配列） ▼▼▼
+const masterData = [
+  { producer:"阿部園芸", item:"グレビレア", variety:"ロビンゴードン" },
+  { producer:"阿部園芸", item:"カリステモン", variety:"ドーソンリバー" },
+  { producer:"阿部園芸", item:"バンクシア", variety:"スワンプ" },
+  { producer:"阿部園芸", item:"メラレウカ", variety:"メディカルティーツリー" },
+  { producer:"阿部園芸", item:"グレビレア", variety:"センパフローレンス" },
+  { producer:"阿部園芸", item:"グレビレア", variety:"ピーチズアンドクリーム" },
+  { producer:"阿部園芸", item:"グレビレア", variety:"パープル" },
+  { producer:"阿部園芸", item:"グレビレア", variety:"イルミナ" },
+  { producer:"水豊園", item:"アカシア", variety:"ミモザ" },
+  { producer:"水豊園", item:"アカシア", variety:"ブルーブッシュ" },
+  { producer:"水豊園", item:"カリステモン", variety:"ドーソンリバー" },
+  { producer:"水豊園", item:"カリステモン", variety:"ピンクシャンパン" },
+  { producer:"水豊園", item:"グレビレア", variety:"イエロードロップ" },
+  { producer:"水豊園", item:"グレビレア", variety:"イルミナ" },
+  { producer:"水豊園", item:"グレビレア", variety:"エンドリチェリアナ" },
+  { producer:"水豊園", item:"グレビレア", variety:"クリームパッション" },
+  { producer:"水豊園", item:"グレビレア", variety:"シルビア" },
+  { producer:"水豊園", item:"グレビレア", variety:"センパフローレンス" },
+  { producer:"水豊園", item:"グレビレア", variety:"パープル" },
+  { producer:"水豊園", item:"グレビレア", variety:"ピーター" },
+  { producer:"水豊園", item:"グレビレア", variety:"ピーチズアンドクリーム" },
+  { producer:"水豊園", item:"グレビレア", variety:"プーリンダクイーン" },
+  { producer:"水豊園", item:"グレビレア", variety:"プーリンダシグネット" },
+  { producer:"水豊園", item:"グレビレア", variety:"フォレストランブラー" },
+  { producer:"水豊園", item:"グレビレア", variety:"ブロンズランバー" },
+  { producer:"水豊園", item:"グレビレア", variety:"ラニゲラ" },
+  { producer:"水豊園", item:"グレビレア", variety:"ロビンゴードン" },
+  { producer:"水豊園", item:"ダーウィニア", variety:"タクシフォリア" },
+  { producer:"水豊園", item:"ピメレア", variety:"フォーシーズンズ" },
+  { producer:"水豊園", item:"バンクシア", variety:"コースト" },
+  { producer:"水豊園", item:"バンクシア", variety:"ヘアピン" },
+  { producer:"水豊園", item:"バンクシア", variety:"オブロンギフォリア" },
+  { producer:"水豊園", item:"バンクシア", variety:"スワンプ" },
+  { producer:"水豊園", item:"バンクシア", variety:"ヒース" },
+  { producer:"水豊園", item:"メラレウカ", variety:"レボリューションゴールド" },
+  { producer:"水豊園", item:"メラレウカ", variety:"レボリューショングリーン" },
+  { producer:"水豊園", item:"メラレウカ", variety:"メディカルティーツリー" },
+  { producer:"水豊園", item:"メラレウカ", variety:"レッドジェム" },
+  { producer:"水豊園", item:"メラレウカ", variety:"スノーインサマー" },
+  { producer:"水豊園", item:"メラレウカ", variety:"ブラックティーツリー" },
+  { producer:"水豊園", item:"ユーカリ", variety:"グニー" },
+  { producer:"水豊園", item:"ユーカリ", variety:"ポポラス" },
+  { producer:"水豊園", item:"リューカデンドロン", variety:"サファリサンセット" },
+  { producer:"水豊園", item:"リューカデンドロン", variety:"シックスティーンキャンドル" },
+  { producer:"水豊園", item:"リューカデンドロン", variety:"デュリフ" },
+  { producer:"水豊園", item:"レプトスペルマム", variety:"カッパーグロウ" },
+  { producer:"水豊園", item:"レプトスペルマム", variety:"シルバーティーツリー" },
+  { producer:"水豊園", item:"オリーブ", variety:"コロネイキ" },
+  { producer:"水豊園", item:"オリーブ", variety:"マンザニロ" },
+  { producer:"水豊園", item:"オリーブ", variety:"ミッション" },
+  { producer:"水豊園", item:"オリーブ", variety:"エルグレコ" },
+  { producer:"水豊園", item:"オリーブ", variety:"バルネア" },
+  { producer:"水豊園", item:"オリーブ", variety:"コレッジョラ" },
+  { producer:"水豊園", item:"オリーブ", variety:"ルッカ" },
+  { producer:"水豊園", item:"オリーブ", variety:"シプレッチーノ" },
+  { producer:"水豊園", item:"オリーブ", variety:"レッチーノ" },
+  { producer:"水豊園", item:"アベリア", variety:"コンフェッティ" },
+  { producer:"水豊園", item:"ウエストリンギア", variety:"モーニングライト" },
+  { producer:"水豊園", item:"ウエストリンギア", variety:"スモーキー" },
+  { producer:"水豊園", item:"ラベンダー", variety:"グロッソ" },
+  { producer:"水豊園", item:"ラベンダー", variety:"フェノミナル" },
+  { producer:"水豊園", item:"リガストラム", variety:"レモンアンドライム" },
+  { producer:"水豊園", item:"バッキニウム", variety:"ネイティブブルー" },
+  { producer:"水豊園", item:"オリーブ", variety:"ピクアル" },
+  { producer:"水豊園", item:"オリーブ", variety:"ネバディロ" },
+  { producer:"水豊園", item:"オリーブ", variety:"ブランケッタ" },
+  { producer:"水豊園", item:"オリーブ", variety:"アルベキナ" },
+  { producer:"水豊園", item:"オリーブ", variety:"マウリーノ" },
+  { producer:"水豊園", item:"オリーブ", variety:"ピッチョリーネ" }
+];
+
+// ▼▼▼ カード追加 ▼▼▼
+function addCard() {
+  const id = Math.random().toString(36).substring(2);
+  const list = document.getElementById("list");
+
+  const card = document.createElement("div");
+  card.className = "card";
+
+  card.innerHTML = `
+    <div class="row">
+      <div class="label">生産者</div>
+      <select id="producer_${id}"></select>
+    </div>
+
+    <div class="row">
+      <div class="label">品目</div>
+      <select id="item_${id}"></select>
+    </div>
+
+    <div class="row">
+      <div class="label">品種</div>
+      <select id="variety_${id}"></select>
+    </div>
+
+    <div class="row">
+      <div class="label">サイズ</div>
+      <select id="size_${id}">
+        <option value="18">18</option>
+        <option value="24">24</option>
+        <option value="30">30</option>
+      </select>
+    </div>
+
+    <div class="row">
+      <div class="label">A（出荷可能）</div>
+      <input id="A_${id}" class="inputNum" type="number" placeholder="">
+    </div>
+
+    <div class="row">
+      <div class="label">B（生育不良）</div>
+      <input id="B_${id}" class="inputNum" type="number" placeholder="">
+    </div>
+
+    <div class="row">
+      <div class="label">C（枯死・廃棄）</div>
+      <input id="C_${id}" class="inputNum" type="number" placeholder="">
+    </div>
+
+    <div class="row">
+      <div class="label">出荷数</div>
+      <input id="S_${id}" class="inputNum" type="number" placeholder="">
+    </div>
+
+    <div class="row">
+      <div class="label">A合計</div>
+      <div id="A_sum_${id}" class="calcValue">0</div>
+    </div>
+
+    <div class="row">
+      <div class="label">BC合計</div>
+      <div id="BC_sum_${id}" class="calcValue">0</div>
+    </div>
+
+    <div class="row">
+      <div class="label">在庫（差異）</div>
+      <div id="stock_${id}" class="calcValue">0</div>
+    </div>
+  `;
+
+  list.appendChild(card);
+
+  // ▼ プルダウン生成
+  const producerSel = document.getElementById(`producer_${id}`);
+  const itemSel = document.getElementById(`item_${id}`);
+  const varietySel = document.getElementById(`variety_${id}`);
+
+  // 生産者一覧
+  const producers = [...new Set(masterData.map(d => d.producer))];
+  producers.forEach(p => {
+    producerSel.innerHTML += `<option value="${p}">${p}</option>`;
+  });
+
+  // 品目一覧（生産者に応じて変動）
+  producerSel.addEventListener("change", () => {
+    const selected = producerSel.value;
+    const items = masterData
+      .filter(d => d.producer === selected)
+      .map(d => d.item);
+
+    itemSel.innerHTML = "";
+    [...new Set(items)].forEach(i => {
+      itemSel.innerHTML += `<option value="${i}">${i}</option>`;
+    });
+
+    itemSel.dispatchEvent(new Event("change"));
+  });
+
+  // 品種一覧（品目に応じて変動）
+  itemSel.addEventListener("change", () => {
+    const selectedProducer = producerSel.value;
+    const selectedItem = itemSel.value;
+
+    const varieties = masterData
+      .filter(d => d.producer === selectedProducer && d.item === selectedItem)
+      .map(d => d.variety);
+
+    varietySel.innerHTML = "";
+    [...new Set(varieties)].forEach(v => {
+      varietySel.innerHTML += `<option value="${v}">${v}</option>`;
+    });
+  });
+
+  // 初期化
+  producerSel.dispatchEvent(new Event("change"));
+
+  // ▼ 計算処理
+  const A = document.getElementById(`A_${id}`);
+  const B = document.getElementById(`B_${id}`);
+  const C = document.getElementById(`C_${id}`);
+  const S = document.getElementById(`S_${id}`);
+
+  const A_sum = document.getElementById(`A_sum_${id}`);
+  const BC_sum = document.getElementById(`BC_sum_${id}`);
+  const stock = document.getElementById(`stock_${id}`);
+
+  function calc() {
+    const a = Number(A.value || 0);
+    const b = Number(B.value || 0);
+    const c = Number(C.value || 0);
+    const s = Number(S.value || 0);
+
+    const bc = b + c;
+    const a_total = a;
+    const stockValue = a_total - s;
+
+    A_sum.textContent = a_total;
+    BC_sum.textContent = bc;
+    stock.textContent = stockValue;
+
+    stock.className = stockValue <= 0 ? "calcValue stockLow" : "calcValue";
+  }
+
+  A.addEventListener("input", calc);
+  B.addEventListener("input", calc);
+  C.addEventListener("input", calc);
+  S.addEventListener("input", calc);
+}
+
+// ▼▼▼ Excel出力 ▼▼▼
+function exportExcel() {
+  const cards = document.querySelectorAll(".card");
+
+  const rows = [
+    ["生産者","品目","品種","サイズ","A","B","C","出荷数","A合計","BC合計","在庫"]
+  ];
+
+  cards.forEach(card => {
+    const producer = card.querySelector("select[id^='producer_']").value;
+    const item = card.querySelector("select[id^='item_']").value;
+    const variety = card.querySelector("select[id^='variety_']").value;
+    const size = card.querySelector("select[id^='size_']").value;
+
+    const A = card.querySelector("input[id^='A_']").value || "";
+    const B = card.querySelector("input[id^='B_']").value || "";
+    const C = card.querySelector("input[id^='C_']").value || "";
+    const S = card.querySelector("input[id^='S_']").value || "";
+
+    const A_sum = card.querySelector("div[id^='A_sum_']").textContent;
+    const BC_sum = card.querySelector("div[id^='BC_sum_']").textContent;
+    const stock = card.querySelector("div[id^='stock_']").textContent;
+
+    rows.push([producer,item,variety,size,A,B,C,S,A_sum,BC_sum,stock]);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "在庫管理");
+
+  XLSX.writeFile(wb, "在庫管理.xlsx");
+}
+</script>
+
+</body>
+</html>
